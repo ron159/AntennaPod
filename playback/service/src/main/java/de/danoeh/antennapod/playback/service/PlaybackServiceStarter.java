@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Parcelable;
 import androidx.core.content.ContextCompat;
+import androidx.media3.common.C;
 import androidx.media3.common.DeviceInfo;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.Playable;
@@ -15,6 +16,7 @@ public class PlaybackServiceStarter {
     private final Playable media;
     private boolean shouldStreamThisTime = false;
     private boolean callEvenIfRunning = false;
+    private long startPositionMs = C.TIME_UNSET;
 
     public PlaybackServiceStarter(Context context, Playable media) {
         this.context = context;
@@ -34,6 +36,11 @@ public class PlaybackServiceStarter {
         return this;
     }
 
+    public PlaybackServiceStarter withStartPosition(long startPositionMs) {
+        this.startPositionMs = startPositionMs;
+        return this;
+    }
+
     public Intent getIntent() {
         Intent launchIntent = new Intent(context, PlaybackService.class);
         launchIntent.putExtra(PlaybackServiceInterface.EXTRA_PLAYABLE, (Parcelable) media);
@@ -46,14 +53,19 @@ public class PlaybackServiceStarter {
             PlaybackController.bindToMedia3Service(context, controller -> {
                 if (controller.getCurrentMediaItem() != null && media instanceof FeedMedia
                         && ("" + ((FeedMedia) media).getId()).equals(controller.getCurrentMediaItem().mediaId)) {
-                    controller.play();
+                    if (startPositionMs == C.TIME_UNSET || !controller.isPlaying()) {
+                        controller.play();
+                    }
+                    if (startPositionMs != C.TIME_UNSET) {
+                        controller.seekTo(startPositionMs);
+                    }
                     return;
                 }
                 if (!controller.isPlaying() && controller.getDeviceInfo().playbackType
                         == DeviceInfo.PLAYBACK_TYPE_REMOTE) {
                     controller.play(); // Casting somehow does not play when not quickly starting the old episode
                 }
-                controller.setMediaItem(MediaItemAdapter.fromMediaIdStub(((FeedMedia) media).getId()));
+                controller.setMediaItem(MediaItemAdapter.fromMediaIdStub(((FeedMedia) media).getId()), startPositionMs);
                 controller.prepare();
                 controller.play();
             });
