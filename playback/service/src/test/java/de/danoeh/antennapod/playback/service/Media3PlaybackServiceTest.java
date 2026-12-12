@@ -1,8 +1,12 @@
 package de.danoeh.antennapod.playback.service;
 
 import android.content.Context;
+import androidx.media3.exoplayer.ExoPlayer;
+import de.danoeh.antennapod.event.settings.SkipIntroEndingChangedEvent;
+import de.danoeh.antennapod.event.settings.SpeedPresetChangedEvent;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueue;
 import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueueStub;
@@ -10,18 +14,25 @@ import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
 import de.danoeh.antennapod.storage.database.PodDBAdapter;
+import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @RunWith(RobolectricTestRunner.class)
 public class Media3PlaybackServiceTest {
@@ -31,6 +42,7 @@ public class Media3PlaybackServiceTest {
     public void setUp() {
         Context context = RuntimeEnvironment.getApplication();
         UserPreferences.init(context);
+        PlaybackPreferences.init(context);
         SynchronizationQueue.setInstance(new SynchronizationQueueStub());
         PodDBAdapter.init(context);
         PodDBAdapter.deleteDatabase();
@@ -60,5 +72,31 @@ public class Media3PlaybackServiceTest {
     public void keepsProtectedFavoriteEvenWhenPodcastAlwaysDeletes() {
         item.addTag(FeedItem.TAG_FAVORITE);
         assertFalse(Media3PlaybackService.shouldAutoDelete(item));
+    }
+
+    @Test
+    public void onlyAppliesSettingsForTheLoadedPodcast() {
+        Media3PlaybackService service = Robolectric.buildService(Media3PlaybackService.class).get();
+        ExoPlayer player = mock(ExoPlayer.class);
+        ReflectionHelpers.setField(service, "player", player);
+        ReflectionHelpers.setField(service, "exoPlayer", player);
+        ReflectionHelpers.setField(service, "currentPlayable", new FeedMedia(item, "https://example.com/a", 1, "audio"));
+        long feedId = item.getFeedId();
+        service.skipIntroEndingChanged(new SkipIntroEndingChangedEvent(10, 20, feedId));
+        service.skipIntroEndingChanged(new SkipIntroEndingChangedEvent(30, 40, feedId + 1));
+        assertEquals(10, item.getFeed().getPreferences().getFeedSkipIntro());
+        assertEquals(20, item.getFeed().getPreferences().getFeedSkipEnding());
+
+        service.speedPresetChanged(new SpeedPresetChangedEvent(2f, feedId + 1, FeedPreferences.SkipSilence.OFF));
+        verifyNoInteractions(player);
+        service.speedPresetChanged(new SpeedPresetChangedEvent(1.5f, feedId, FeedPreferences.SkipSilence.AGGRESSIVE));
+        verify(player).setPlaybackSpeed(1.5f);
+        verify(player).setSkipSilenceEnabled(true);
+        UserPreferences.setPlaybackSpeed(1.25f);
+        UserPreferences.setSkipSilence(false);
+        service.speedPresetChanged(new SpeedPresetChangedEvent(FeedPreferences.SPEED_USE_GLOBAL, feedId,
+                FeedPreferences.SkipSilence.GLOBAL));
+        verify(player).setPlaybackSpeed(1.25f);
+        verify(player).setSkipSilenceEnabled(false);
     }
 }
