@@ -785,20 +785,23 @@ public class Media3PlaybackService extends MediaLibraryService {
     }
 
     static boolean shouldAutoDelete(FeedItem item) {
-        if (item.isTagged(FeedItem.TAG_FAVORITE) && UserPreferences.shouldFavoriteKeepEpisode()) {
+        boolean protectFavorites = UserPreferences.shouldFavoriteKeepEpisode();
+        if (protectFavorites && item.isTagged(FeedItem.TAG_FAVORITE)) {
             return false;
         }
         Feed feed = DBReader.getFeed(item.getFeedId(), false, 0, 0);
         if (feed == null || feed.getPreferences() == null) {
-            feed = item.getFeed();
-        }
-        if (feed == null || feed.getPreferences() == null) {
             return false;
         }
         FeedPreferences.AutoDeleteAction action = feed.getPreferences().getCurrentAutoDelete();
-        return action == FeedPreferences.AutoDeleteAction.ALWAYS
+        boolean autoDelete = action == FeedPreferences.AutoDeleteAction.ALWAYS
                 || (action == FeedPreferences.AutoDeleteAction.GLOBAL && UserPreferences.isAutoDelete()
                 && (!feed.isLocalFeed() || UserPreferences.isAutoDeleteLocal()));
+        if (!autoDelete || !protectFavorites) {
+            return autoDelete;
+        }
+        FeedItem latest = DBReader.getFeedItem(item.getId());
+        return latest != null && !latest.isTagged(FeedItem.TAG_FAVORITE);
     }
 
     private void setNextPlaybackSpeed() {

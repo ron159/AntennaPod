@@ -26,6 +26,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -48,9 +49,13 @@ public class Media3PlaybackServiceTest {
         PodDBAdapter.deleteDatabase();
         Feed feed = new Feed("https://example.com/feed", null, "Podcast", null, null);
         feed.setItems(new ArrayList<>());
+        item.setFeed(feed);
+        item.setItemIdentifier("id");
+        item.setTitle("Episode");
+        item.setMedia(new FeedMedia(item, "https://example.com/a", 1, "audio/mpeg"));
+        feed.getItems().add(item);
         feed.getPreferences().setAutoDeleteAction(FeedPreferences.AutoDeleteAction.ALWAYS);
         FeedDatabaseWriter.updateFeed(context, feed, false);
-        item.setFeed(feed);
         item.setFeedId(feed.getId());
     }
 
@@ -75,12 +80,26 @@ public class Media3PlaybackServiceTest {
     }
 
     @Test
+    public void keepsEpisodeFavoritedElsewhereDuringPlayback() throws Exception {
+        FeedPreferences settings = item.getFeed().getPreferences();
+        settings.setAutoDeleteAction(FeedPreferences.AutoDeleteAction.NEVER);
+        DBWriter.setFeedPreferences(settings).get();
+        FeedItem loaded = DBReader.getFeedItem(item.getId());
+        DBWriter.addFavoriteItems(Collections.singletonList(item)).get();
+        settings.setAutoDeleteAction(FeedPreferences.AutoDeleteAction.ALWAYS);
+        DBWriter.setFeedPreferences(settings).get();
+        assertFalse(loaded.isTagged(FeedItem.TAG_FAVORITE));
+        assertTrue(DBReader.getFeedItem(item.getId()).isTagged(FeedItem.TAG_FAVORITE));
+        assertFalse(Media3PlaybackService.shouldAutoDelete(loaded));
+    }
+
+    @Test
     public void onlyAppliesSettingsForTheLoadedPodcast() {
         Media3PlaybackService service = Robolectric.buildService(Media3PlaybackService.class).get();
         ExoPlayer player = mock(ExoPlayer.class);
         ReflectionHelpers.setField(service, "player", player);
         ReflectionHelpers.setField(service, "exoPlayer", player);
-        ReflectionHelpers.setField(service, "currentPlayable", new FeedMedia(item, "https://example.com/a", 1, "audio"));
+        ReflectionHelpers.setField(service, "currentPlayable", item.getMedia());
         long feedId = item.getFeedId();
         service.skipIntroEndingChanged(new SkipIntroEndingChangedEvent(10, 20, feedId));
         service.skipIntroEndingChanged(new SkipIntroEndingChangedEvent(30, 40, feedId + 1));
