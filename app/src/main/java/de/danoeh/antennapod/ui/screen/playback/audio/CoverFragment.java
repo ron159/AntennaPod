@@ -233,6 +233,9 @@ public class CoverFragment extends Fragment {
                 displayedChapterIndex = chapterIndex;
                 viewBinding.butNextChapter.setVisibility(View.VISIBLE);
             }
+        } else {
+            displayedChapterIndex = -1;
+            viewBinding.butNextChapter.setVisibility(View.VISIBLE);
         }
 
         displayCoverImage();
@@ -267,13 +270,13 @@ public class CoverFragment extends Fragment {
 
     private void seekToNextChapter() {
         if (media == null || media.getChapters() == null
-                || displayedChapterIndex == -1 || displayedChapterIndex + 1 >= media.getChapters().size()) {
+                || displayedChapterIndex + 1 >= media.getChapters().size()) {
             return;
         }
 
+        long start = media.getChapters().get(displayedChapterIndex + 1).getStart();
         refreshChapterData(displayedChapterIndex + 1);
-        PlaybackController.bindToMedia3Service(getActivity(), controller ->
-                controller.seekTo(media.getChapters().get(displayedChapterIndex).getStart()));
+        PlaybackController.bindToMedia3Service(getActivity(), controller -> controller.seekTo(start));
     }
 
     @Override
@@ -310,7 +313,7 @@ public class CoverFragment extends Fragment {
             return;
         }
         int newChapterIndex = Chapter.getAfterPosition(media.getChapters(), event.getPosition());
-        if (newChapterIndex > -1 && newChapterIndex != displayedChapterIndex) {
+        if (newChapterIndex != displayedChapterIndex) {
             refreshChapterData(newChapterIndex);
         }
     }
