@@ -191,7 +191,8 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
                     if (!hasEpisodes) {
                         viewBinding.homeScrollView.setScrollY(0);
                     }
-                    boolean bottomNav = UserPreferences.isBottomNavigationEnabled();
+                    boolean bottomNav = UserPreferences.isBottomNavigationEnabled()
+                            && !getResources().getBoolean(R.bool.wide_layout);
                     viewBinding.arrowBottomIcon.setVisibility(bottomNav ? View.VISIBLE : View.GONE);
                     viewBinding.arrowSidebarIcon.setVisibility(bottomNav ? View.GONE : View.VISIBLE);
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));

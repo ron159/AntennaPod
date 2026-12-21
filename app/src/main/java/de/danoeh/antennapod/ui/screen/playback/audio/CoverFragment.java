@@ -215,6 +215,9 @@ public class CoverFragment extends Fragment {
         int newVisibility = chapterControlVisible ? View.VISIBLE : View.GONE;
         if (viewBinding.chapterButton.getVisibility() != newVisibility) {
             viewBinding.chapterButton.setVisibility(newVisibility);
+            if (getResources().getBoolean(R.bool.wide_layout)) {
+                viewBinding.episodeDetails.setVisibility(newVisibility);
+            }
             ObjectAnimator.ofFloat(viewBinding.chapterButton,
                     "alpha",
                     chapterControlVisible ? 0 : 1,
@@ -351,6 +354,15 @@ public class CoverFragment extends Fragment {
     }
 
     private void configureForOrientation(Configuration newConfig) {
+        if (getResources().getBoolean(R.bool.wide_layout)) {
+            viewBinding.openDescription.setVisibility(View.GONE);
+            viewBinding.episodeDetails.setVisibility(viewBinding.chapterButton.getVisibility());
+            LinearLayout.LayoutParams params =
+                    (LinearLayout.LayoutParams) viewBinding.txtvEpisodeTitle.getLayoutParams();
+            params.bottomMargin = 0;
+            viewBinding.txtvEpisodeTitle.setLayoutParams(params);
+            return;
+        }
         boolean isPortrait = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT;
 
         viewBinding.coverFragment.setOrientation(isPortrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);

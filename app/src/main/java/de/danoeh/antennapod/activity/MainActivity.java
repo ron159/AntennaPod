@@ -112,6 +112,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private LockableBottomSheetBehavior<FragmentContainerView> sheetBehavior;
     private BottomSheetBackPressedCallback bottomSheetBackPressedCallback;
     private OnBackPressedCallback openDefaultPageBackPressedCallback;
+    private boolean wideLayout;
     private int lastTheme = 0;
     private Insets systemBarInsets = Insets.NONE;
 
@@ -124,6 +125,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         super.onCreate(savedInstanceState);
+        wideLayout = getResources().getBoolean(R.bool.wide_layout);
         setContentView(R.layout.main);
         checkFirstLaunch();
 
@@ -149,6 +151,9 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             }
             drawerLayout = null;
             bottomNavigation.onCreateView();
+            if (savedInstanceState != null) {
+                bottomNavigation.updateSelectedItem(NavDrawerFragment.getLastNavFragment(this));
+            }
         } else {
             bottomNavigation.hide();
             bottomNavigation = null;
@@ -543,6 +548,8 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         @StyleRes int requiredTheme = ThemeSwitcher.getNoTitleTheme(this);
         if (requiredTheme != lastTheme) {
             restartActivity();
+        } else if (wideLayout != getResources().getBoolean(R.bool.wide_layout)) {
+            recreate();
         }
     }
 
@@ -568,7 +575,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         super.onRestoreInstanceState(savedInstanceState);
 
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
-            bottomSheetCallback.onSlide(null, 1.0f);
+            setPlayerVisible(true);
         }
     }
 
@@ -671,7 +678,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         Snackbar snackbar;
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
             snackbar = Snackbar.make(findViewById(android.R.id.content), event.message, Snackbar.LENGTH_LONG);
-            if (findViewById(R.id.bottomNavigationView).getVisibility() == View.VISIBLE) {
+            if (!wideLayout && bottomNavigation != null) {
                 snackbar.setAnchorView(findViewById(R.id.bottomNavigationView));
             }
         } else {

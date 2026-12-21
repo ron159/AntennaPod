@@ -147,6 +147,17 @@ public class AudioPlayerFragment extends Fragment implements
         butPlaybackSpeed.setOnClickListener(v -> new VariableSpeedDialog().show(getChildFragmentManager(), null));
         sbPosition.setOnSeekBarChangeListener(this);
 
+        if (getResources().getBoolean(R.bool.wide_layout)) {
+            root.findViewById(R.id.pager).setVisibility(View.GONE);
+            root.findViewById(R.id.playerCover).setVisibility(View.VISIBLE);
+            root.findViewById(R.id.playerNotes).setVisibility(View.VISIBLE);
+            getChildFragmentManager().beginTransaction()
+                    .replace(R.id.playerCover, new CoverFragment())
+                    .replace(R.id.playerNotes, new ItemDescriptionFragment())
+                    .commit();
+            return root;
+        }
+
         pager = root.findViewById(R.id.pager);
         pager.setAdapter(new AudioPlayerPagerAdapter(this));
         //noinspection WrongConstant

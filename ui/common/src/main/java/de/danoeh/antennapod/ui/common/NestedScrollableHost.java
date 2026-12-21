@@ -25,7 +25,7 @@ import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.ViewTreeObserver;
+import android.view.ViewParent;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -96,21 +96,20 @@ public class NestedScrollableHost extends FrameLayout {
 
     private void init(Context context) {
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+    }
 
-
-        getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                View v = (View) getParent();
-                while (v != null && !(v instanceof ViewPager2) || isntSameDirection(v)) {
-                    v = (View) v.getParent();
-                }
-                parentViewPager = (ViewPager2) v;
-
-                getViewTreeObserver().removeOnPreDrawListener(this);
-                return false;
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        parentViewPager = null;
+        ViewParent parent = getParent();
+        while (parent != null) {
+            if (parent instanceof ViewPager2 && !isntSameDirection((ViewPager2) parent)) {
+                parentViewPager = (ViewPager2) parent;
+                break;
             }
-        });
+            parent = parent.getParent();
+        }
     }
 
     private Boolean isntSameDirection(View v) {
