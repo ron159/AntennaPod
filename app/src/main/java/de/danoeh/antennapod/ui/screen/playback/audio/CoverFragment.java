@@ -160,6 +160,9 @@ public class CoverFragment extends Fragment {
         viewBinding.txtvEpisodeTitle.setText(media.getEpisodeTitle());
         viewBinding.txtvEpisodeTitle.setOnLongClickListener(v -> copyText(media.getEpisodeTitle()));
         viewBinding.txtvEpisodeTitle.setOnClickListener(v -> {
+            if (((AudioPlayerFragment) requireParentFragment()).showDockedNotes()) {
+                return;
+            }
             int lines = viewBinding.txtvEpisodeTitle.getLineCount();
             int animUnit = 1500;
             if (lines > viewBinding.txtvEpisodeTitle.getMaxLines()) {

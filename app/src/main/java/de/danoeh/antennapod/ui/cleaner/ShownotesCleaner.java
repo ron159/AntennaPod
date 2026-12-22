@@ -85,6 +85,11 @@ public class ShownotesCleaner {
      */
     @NonNull
     public String processShownotes() {
+        return processShownotes(false);
+    }
+
+    @NonNull
+    public String processShownotes(boolean inNotesPane) {
         String shownotes = rawShownotes;
 
         if (TextUtils.isEmpty(shownotes)) {
@@ -103,6 +108,9 @@ public class ShownotesCleaner {
         PlainTextLinksConverter.convertLinksToHtml(document);
         addTimecodes(document);
         document.body().attr("dir", "auto");
+        if (inNotesPane) {
+            document.body().addClass("apNotesPane");
+        }
         return document.toString();
     }
 

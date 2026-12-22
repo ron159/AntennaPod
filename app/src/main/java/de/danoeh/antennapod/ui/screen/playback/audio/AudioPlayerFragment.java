@@ -118,9 +118,11 @@ public class AudioPlayerFragment extends Fragment implements
         root.setOnTouchListener((v, event) -> true); // Avoid clicks going through player to fragments below
         toolbar = root.findViewById(R.id.toolbar);
         toolbar.setTitle("");
-        toolbar.setNavigationOnClickListener(v ->
-                ((MainActivity) getActivity()).getBottomSheet().setState(docked
-                        ? BottomSheetBehavior.STATE_EXPANDED : BottomSheetBehavior.STATE_COLLAPSED));
+        toolbar.setNavigationOnClickListener(v -> {
+            if (!showDockedNotes()) {
+                ((MainActivity) requireActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED);
+            }
+        });
         toolbar.setOnMenuItemClickListener(this);
         toolbar.inflateMenu(R.menu.mediaplayer);
 
@@ -572,14 +574,21 @@ public class AudioPlayerFragment extends Fragment implements
         }
     }
 
+    boolean showDockedNotes() {
+        if (docked && currentMedia != null) {
+            ((MainActivity) requireActivity()).showPlayerNotes(currentMedia.getItemId());
+        }
+        return docked;
+    }
+
     public void setDocked(boolean docked) {
         if (this.docked == docked) {
             return;
         }
         this.docked = docked;
         requireView().findViewById(R.id.playerNotes).setVisibility(docked ? View.GONE : View.VISIBLE);
-        toolbar.setNavigationIcon(docked ? R.drawable.ic_arrow_full_up : R.drawable.ic_arrow_down);
-        toolbar.setNavigationContentDescription(docked ? R.string.general_expand_button
+        toolbar.setNavigationIcon(docked ? R.drawable.ic_info : R.drawable.ic_arrow_down);
+        toolbar.setNavigationContentDescription(docked ? R.string.shownotes_label
                 : R.string.toolbar_back_button_content_description);
         fadePlayerToToolbar(docked ? 1.0f : 0.0f);
     }
