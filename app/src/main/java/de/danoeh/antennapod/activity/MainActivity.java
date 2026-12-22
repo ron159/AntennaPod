@@ -222,7 +222,11 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             findViewById(R.id.overview_coordinator_layout).addOnLayoutChangeListener(
                     (v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
                         if (r - l != oldR - oldL || b - t != oldB - oldT) {
-                            v.post(this::updatePlayerLayout);
+                            v.post(() -> {
+                                if (v.isAttachedToWindow()) {
+                                    updatePlayerLayout();
+                                }
+                            });
                         }
                     });
             fm.addOnBackStackChangedListener(this::updatePlayerLayout);
@@ -443,11 +447,15 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     }
 
     private void updatePlayerLayout() {
+        if (isDestroyed() || isFinishing()) {
+            return;
+        }
         View coordinator = findViewById(R.id.overview_coordinator_layout);
-        View player = findViewById(R.id.audioplayerFragment);
+        View empty = coordinator.findViewById(R.id.emptyPlayer);
+        View player = coordinator.findViewById(R.id.audioplayerFragment);
         boolean visible = player.getVisibility() == View.VISIBLE;
         int paneWidth = 0;
-        if (wideLayout && !videoPlaying) {
+        if (empty != null && !videoPlaying) {
             Fragment screen = getSupportFragmentManager().findFragmentById(R.id.main_content_view);
             paneWidth = playerPaneWidth(screen, coordinator.getWidth() - systemBarInsets.left - systemBarInsets.right,
                     getResources().getDisplayMetrics().density);
@@ -455,8 +463,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         playerDocked = paneWidth > 0 && sheetBehavior.getState() == BottomSheetBehavior.STATE_COLLAPSED;
         boolean rtl = coordinator.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         int playerWidth = paneWidth + systemBarInsets.left + systemBarInsets.right;
-        if (wideLayout) {
-            View empty = findViewById(R.id.emptyPlayer);
+        if (empty != null) {
             empty.setVisibility(playerDocked && !visible ? View.VISIBLE : View.GONE);
             empty.getLayoutParams().width = playerWidth;
             player.getLayoutParams().width = playerDocked ? playerWidth : ViewGroup.LayoutParams.MATCH_PARENT;

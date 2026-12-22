@@ -15,6 +15,8 @@ import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -32,6 +34,7 @@ public class AdaptiveLayoutTest {
         View root = inflateMain();
         assertTrue(root.getResources().getBoolean(R.bool.wide_layout));
         assertTrue(root.findViewById(R.id.bottomNavigationView) instanceof NavigationRailView);
+        assertNotNull(root.findViewById(R.id.overview_coordinator_layout).findViewById(R.id.emptyPlayer));
         assertEquals(5, root.getResources().getInteger(R.integer.subscriptions_default_num_of_columns));
     }
 
@@ -41,6 +44,7 @@ public class AdaptiveLayoutTest {
         View root = inflateMain();
         assertFalse(root.getResources().getBoolean(R.bool.wide_layout));
         assertTrue(root.findViewById(R.id.bottomNavigationView) instanceof BottomNavigationView);
+        assertNull(root.findViewById(R.id.emptyPlayer));
         assertEquals(3, root.getResources().getInteger(R.integer.subscriptions_default_num_of_columns));
     }
 
