@@ -48,8 +48,23 @@
                 android:foreground="?android:windowContentOverlay"
                 tools:background="@android:color/holo_red_dark" />
 
+            <TextView
+                android:id="@+id/emptyPlayer"
+                tools:ignore="InconsistentLayout"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="end"
+                android:background="?attr/colorSurfaceContainer"
+                android:gravity="center"
+                android:padding="24dp"
+                android:text="@string/no_media_playing_label"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?android:attr/textColorSecondary"
+                android:visibility="gone" />
+
             <androidx.fragment.app.FragmentContainerView
                 android:id="@+id/audioplayerFragment"
+                android:layout_gravity="end"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="?android:attr/colorBackground"

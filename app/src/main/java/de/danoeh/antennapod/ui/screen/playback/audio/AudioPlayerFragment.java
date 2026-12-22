@@ -98,6 +98,7 @@ public class AudioPlayerFragment extends Fragment implements
     private TextView txtvFF;
     private ImageButton butSkip;
     private MaterialToolbar toolbar;
+    private boolean docked;
     private ProgressBar progressIndicator;
     private CardView cardViewSeek;
     private TextView txtvSeek;
@@ -118,7 +119,8 @@ public class AudioPlayerFragment extends Fragment implements
         toolbar = root.findViewById(R.id.toolbar);
         toolbar.setTitle("");
         toolbar.setNavigationOnClickListener(v ->
-                ((MainActivity) getActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED));
+                ((MainActivity) getActivity()).getBottomSheet().setState(docked
+                        ? BottomSheetBehavior.STATE_EXPANDED : BottomSheetBehavior.STATE_COLLAPSED));
         toolbar.setOnMenuItemClickListener(this);
         toolbar.inflateMenu(R.menu.mediaplayer);
 
@@ -568,6 +570,18 @@ public class AudioPlayerFragment extends Fragment implements
         } else {
             new MainActivityStarter(getContext()).withOpenFeed(feed.getId()).withClearTop().start();
         }
+    }
+
+    public void setDocked(boolean docked) {
+        if (this.docked == docked) {
+            return;
+        }
+        this.docked = docked;
+        requireView().findViewById(R.id.playerNotes).setVisibility(docked ? View.GONE : View.VISIBLE);
+        toolbar.setNavigationIcon(docked ? R.drawable.ic_arrow_full_up : R.drawable.ic_arrow_down);
+        toolbar.setNavigationContentDescription(docked ? R.string.general_expand_button
+                : R.string.toolbar_back_button_content_description);
+        fadePlayerToToolbar(docked ? 1.0f : 0.0f);
     }
 
     public void fadePlayerToToolbar(float slideOffset) {

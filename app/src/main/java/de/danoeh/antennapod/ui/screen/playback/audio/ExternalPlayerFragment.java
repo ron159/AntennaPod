@@ -158,7 +158,7 @@ public class ExternalPlayerFragment extends Fragment {
             return;
         }
         currentMedia = media;
-        ((MainActivity) getActivity()).setPlayerVisible(true);
+        ((MainActivity) getActivity()).setPlayerVisible(true, media.getMediaType() == MediaType.VIDEO);
         txtvTitle.setText(media.getEpisodeTitle());
         feedName.setText(media.getFeedTitle());
         onPositionObserverUpdate(new PlaybackPositionEvent(media.getPosition(), media.getDuration()));
@@ -182,11 +182,9 @@ public class ExternalPlayerFragment extends Fragment {
 
         if (currentMedia.getMediaType() == MediaType.VIDEO) {
             butPlay.setVisibility(View.GONE);
-            ((MainActivity) getActivity()).getBottomSheet().setLocked(true);
             ((MainActivity) getActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED);
         } else {
             butPlay.setVisibility(View.VISIBLE);
-            ((MainActivity) getActivity()).getBottomSheet().setLocked(false);
         }
     }
 }

@@ -40,8 +40,21 @@ public class EpisodeItemListRecyclerView extends RecyclerView {
     @Override
     protected void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        int horizontalSpacing = (int) getResources().getDimension(R.dimen.additional_horizontal_spacing);
-        setPadding(horizontalSpacing, getPaddingTop(), horizontalSpacing, getPaddingBottom());
+        updateSpacing(getWidth());
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w != oldw) {
+            updateSpacing(w);
+        }
+    }
+
+    private void updateSpacing(int width) {
+        int spacing = width < 600 * getResources().getDisplayMetrics().density
+                ? 0 : getResources().getDimensionPixelSize(R.dimen.additional_horizontal_spacing);
+        setPadding(spacing, getPaddingTop(), spacing, getPaddingBottom());
     }
 
     public Pair<Integer, Integer> getScrollPosition() {
