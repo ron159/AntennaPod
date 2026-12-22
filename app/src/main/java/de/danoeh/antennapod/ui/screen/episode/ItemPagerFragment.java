@@ -39,6 +39,7 @@ import java.util.List;
 public class ItemPagerFragment extends Fragment implements MaterialToolbar.OnMenuItemClickListener {
     private static final String ARG_FEEDITEMS = "feeditems";
     private static final String ARG_FEEDITEM_POS = "feeditem_pos";
+    private static final String ARG_KEEP_PLAYER_PANE = "keep_player_pane";
     private static final String KEY_PAGER_ID = "pager_id";
     private ViewPager2 pager;
 
@@ -78,6 +79,28 @@ public class ItemPagerFragment extends Fragment implements MaterialToolbar.OnMen
     private Disposable disposable;
     private MaterialToolbar toolbar;
 
+    public void keepPlayerPane() {
+        requireArguments().putBoolean(ARG_KEEP_PLAYER_PANE, true);
+    }
+
+    public boolean keepsPlayerPane() {
+        return requireArguments().getBoolean(ARG_KEEP_PLAYER_PANE);
+    }
+
+    boolean usesNotesPane() {
+        return keepsPlayerPane() && getResources().getBoolean(R.bool.wide_layout);
+    }
+
+    public boolean showEpisode(long itemId) {
+        for (int i = 0; i < feedItems.length; i++) {
+            if (feedItems[i] == itemId) {
+                pager.setCurrentItem(i, false);
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
@@ -93,6 +116,14 @@ public class ItemPagerFragment extends Fragment implements MaterialToolbar.OnMen
         final int feedItemPos = Math.max(0, getArguments().getInt(ARG_FEEDITEM_POS));
 
         pager = layout.findViewById(R.id.pager);
+        if (usesNotesPane()) {
+            toolbar.setTitle(R.string.shownotes_label);
+            int inset = getResources().getDimensionPixelSize(R.dimen.shownotes_pane_inset);
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) pager.getLayoutParams();
+            params.setMargins(inset, 0, inset, inset);
+            pager.setBackgroundResource(R.drawable.bg_shownotes_pane);
+            pager.setClipToOutline(true);
+        }
         // FragmentStatePagerAdapter documentation:
         // > When using FragmentStatePagerAdapter the host ViewPager must have a valid ID set.
         // When opening multiple ItemPagerFragments by clicking "item" -> "visit podcast" -> "item" -> etc,
@@ -166,6 +197,8 @@ public class ItemPagerFragment extends Fragment implements MaterialToolbar.OnMen
     public boolean onMenuItemClick(MenuItem menuItem) {
         if (menuItem.getItemId() == R.id.open_podcast) {
             openPodcast();
+            return true;
+        } else if (item == null) {
             return true;
         }
         return FeedItemMenuHandler.onMenuItemClicked(this, menuItem.getItemId(), item);

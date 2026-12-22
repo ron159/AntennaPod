@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.bumptech.glide.Glide;
@@ -78,6 +79,7 @@ public class ItemFragment extends Fragment {
 
     private static final String TAG = "ItemFragment";
     private static final String ARG_FEEDITEM = "feeditem";
+    private static final String KEY_READING_PROGRESS = "reading_progress";
 
     /**
      * Creates a new instance of an ItemFragment
@@ -94,6 +96,7 @@ public class ItemFragment extends Fragment {
     }
 
     private boolean itemsLoaded = false;
+    private boolean inNotesPane;
     private long itemId;
     private FeedItem item;
     private String webviewData;
@@ -114,6 +117,11 @@ public class ItemFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         super.onCreateView(inflater, container, savedInstanceState);
         viewBinding = FeeditemFragmentBinding.inflate(inflater, container, false);
+        inNotesPane = getParentFragment() instanceof ItemPagerFragment
+                && ((ItemPagerFragment) getParentFragment()).usesNotesPane();
+        if (savedInstanceState != null && savedInstanceState.containsKey(KEY_READING_PROGRESS)) {
+            viewBinding.webvDescription.restoreReadingProgress(savedInstanceState.getFloat(KEY_READING_PROGRESS));
+        }
         viewBinding.header.setVisibility(View.INVISIBLE);
         viewBinding.txtvPodcast.setOnClickListener(v -> openPodcast());
         viewBinding.txtvTitle.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_FULL);
@@ -125,8 +133,15 @@ public class ItemFragment extends Fragment {
                 return;
             }
             if (BuildConfig.USE_MEDIA3_PLAYBACK_SERVICE) {
-                PlaybackController.bindToMedia3Service(getActivity(), controller ->
-                        controller.seekTo(time));
+                PlaybackController.bindToMedia3Service(getActivity(), controller -> {
+                    if (item.getMedia() != null && controller.getCurrentMediaItem() != null
+                            && ("" + item.getMedia().getId()).equals(controller.getCurrentMediaItem().mediaId)) {
+                        controller.seekTo(time);
+                    } else {
+                        EventBus.getDefault().post(
+                                new MessageEvent(getString(R.string.play_this_to_seek_position_message)));
+                    }
+                });
                 return;
             }
             PlaybackController.bindToService(getActivity(), playbackService -> {
@@ -231,8 +246,18 @@ public class ItemFragment extends Fragment {
     }
 
     @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (viewBinding != null && getParentFragment() instanceof ItemPagerFragment
+                && ((ItemPagerFragment) getParentFragment()).keepsPlayerPane()) {
+            outState.putFloat(KEY_READING_PROGRESS, viewBinding.webvDescription.getReadingProgress());
+        }
+    }
+
+    @Override
     public void onDestroyView() {
         super.onDestroyView();
+        itemsLoaded = false;
         if (disposable != null) {
             disposable.dispose();
         }
@@ -393,7 +418,9 @@ public class ItemFragment extends Fragment {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onPlayerStatusChanged(PlayerStatusEvent event) {
-        updateButtons();
+        if (item != null) {
+            updateButtons();
+        }
     }
 
     private void load() {
@@ -424,7 +451,7 @@ public class ItemFragment extends Fragment {
             int duration = feedItem.getMedia() != null ? feedItem.getMedia().getDuration() : Integer.MAX_VALUE;
             DBReader.loadDescriptionOfFeedItem(feedItem);
             ShownotesCleaner t = new ShownotesCleaner(context, feedItem.getDescription(), duration);
-            webviewData = t.processShownotes();
+            webviewData = t.processShownotes(inNotesPane);
         }
         return feedItem;
     }

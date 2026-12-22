@@ -63,6 +63,7 @@ public class SubscriptionFragment extends Fragment
     public static final String TAG = "SubscriptionFragment";
     private static final String PREFS = "SubscriptionFragment";
     private static final String PREF_NUM_COLUMNS = "columns";
+    private static final String PREF_WIDE_COLUMNS = "wide_columns";
     private static final String PREF_LAST_TAG = "last_tag";
     private static final String KEY_UP_ARROW = "up_arrow";
     private static final String ARGUMENT_STATE = "state";
@@ -152,7 +153,7 @@ public class SubscriptionFragment extends Fragment
                 floatingSelectMenu.updateItemVisibility();
             }
         };
-        setColumnNumber(prefs.getInt(PREF_NUM_COLUMNS, getDefaultNumOfColumns()));
+        setColumnNumber(getColumnNumber());
         subscriptionAdapter.setOnSelectModeListener(this);
         subscriptionRecycler.setAdapter(subscriptionAdapter);
         setupEmptyView();
@@ -237,7 +238,7 @@ public class SubscriptionFragment extends Fragment
     }
 
     private void refreshToolbarState() {
-        int columns = prefs.getInt(PREF_NUM_COLUMNS, getDefaultNumOfColumns());
+        int columns = getColumnNumber();
         toolbar.getMenu().findItem(COLUMN_CHECKBOX_IDS[columns - MIN_NUM_COLUMNS]).setChecked(true);
         toolbar.getMenu().findItem(R.id.pref_show_subscription_title).setVisible(columns > 1);
         toolbar.getMenu().findItem(R.id.pref_show_subscription_title)
@@ -316,21 +317,28 @@ public class SubscriptionFragment extends Fragment
         }
         subscriptionAdapter.setColumnCount(columns);
         subscriptionRecycler.setLayoutManager(layoutManager);
-        prefs.edit().putInt(PREF_NUM_COLUMNS, columns).apply();
+        prefs.edit().putInt(getColumnPreference(), columns).apply();
         refreshToolbarState();
     }
 
     private void setupEmptyView() {
         emptyView = new EmptyViewHandler(getContext());
         emptyView.setIcon(R.drawable.ic_subscriptions);
+        updateEmptyView();
+        emptyView.attachToRecyclerView(subscriptionRecycler);
+    }
+
+    private void updateEmptyView() {
         if (stateToShow == Feed.STATE_ARCHIVED) {
             emptyView.setTitle(R.string.no_archive_head_label);
             emptyView.setMessage(R.string.no_archive_label);
+        } else if (UserPreferences.getSubscriptionsFilter().isEnabled()) {
+            emptyView.setTitle(R.string.no_subscriptions_head_label);
+            emptyView.setMessage(R.string.no_subscriptions_filtered_label);
         } else {
             emptyView.setTitle(R.string.no_subscriptions_head_label);
             emptyView.setMessage(R.string.no_subscriptions_label);
         }
-        emptyView.attachToRecyclerView(subscriptionRecycler);
     }
 
     @Override
@@ -393,6 +401,14 @@ public class SubscriptionFragment extends Fragment
                                 }
                             }
                             if (!tagExists) {
+                                for (NavDrawerData.TagItem tag : result.second) {
+                                    if (tag.getTitle().equals(tagAdapter.getSelectedTag())) {
+                                        tagExists = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!tagExists) {
                                 tagAdapter.setSelectedTag(FeedPreferences.TAG_ROOT);
                                 openedFolderFeeds = result.first.feeds;
                             }
@@ -408,6 +424,9 @@ public class SubscriptionFragment extends Fragment
                         subscriptionAdapter.setItems(feeds, result.first.feedCounters);
                         if (firstLoaded) {
                             restoreScrollPosition(scrollPosition);
+                        }
+                        if (feeds.isEmpty()) {
+                            updateEmptyView();
                         }
                         emptyView.updateVisibility();
                         shouldShowTags = false;
@@ -448,13 +467,24 @@ public class SubscriptionFragment extends Fragment
     }
 
     private void updateFilterVisibility() {
-        if (!UserPreferences.getSubscriptionsFilter().isEnabled()) {
+        if (stateToShow != Feed.STATE_SUBSCRIBED) {
+            feedsFilteredMsg.setVisibility(View.GONE);
+        } else if (!UserPreferences.getSubscriptionsFilter().isEnabled()) {
             feedsFilteredMsg.setVisibility(View.GONE);
         } else if (subscriptionAdapter.inActionMode()) {
             feedsFilteredMsg.setVisibility(View.INVISIBLE);
         } else {
             feedsFilteredMsg.setVisibility(View.VISIBLE);
         }
+    }
+
+    private String getColumnPreference() {
+        return getResources().getBoolean(R.bool.wide_layout) ? PREF_WIDE_COLUMNS : PREF_NUM_COLUMNS;
+    }
+
+    private int getColumnNumber() {
+        int defaultColumns = prefs.getInt(PREF_NUM_COLUMNS, 0) == 1 ? 1 : getDefaultNumOfColumns();
+        return prefs.getInt(getColumnPreference(), defaultColumns);
     }
 
     private int getDefaultNumOfColumns() {

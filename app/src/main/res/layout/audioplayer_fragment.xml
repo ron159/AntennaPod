@@ -30,20 +30,42 @@
             app:navigationContentDescription="@string/toolbar_back_button_content_description"
             app:navigationIcon="@drawable/ic_arrow_down" />
 
-        <androidx.viewpager2.widget.ViewPager2
-            android:id="@+id/pager"
+        <LinearLayout
+            android:id="@+id/playerPages"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_above="@id/playtime_layout"
             android:layout_below="@id/toolbar"
             android:layout_marginBottom="12dp"
             android:foreground="?android:windowContentOverlay"
-            android:orientation="vertical" />
+            android:orientation="horizontal">
+
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/pager"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical" />
+
+            <androidx.fragment.app.FragmentContainerView
+                android:id="@+id/playerCover"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="2"
+                android:visibility="gone" />
+
+            <androidx.fragment.app.FragmentContainerView
+                android:id="@+id/playerNotes"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="3"
+                android:visibility="gone" />
+
+        </LinearLayout>
 
         <ImageView
             android:layout_width="match_parent"
             android:layout_height="8dp"
-            android:layout_alignBottom="@id/pager"
+            android:layout_alignBottom="@id/playerPages"
             android:importantForAccessibility="no"
             app:srcCompat="@drawable/bg_gradient"
             app:tint="?android:attr/colorBackground" />
@@ -52,7 +74,7 @@
             android:id="@+id/cardViewSeek"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignBottom="@+id/pager"
+            android:layout_alignBottom="@id/playerPages"
             android:layout_centerHorizontal="true"
             android:layout_marginLeft="16dp"
             android:layout_marginRight="16dp"

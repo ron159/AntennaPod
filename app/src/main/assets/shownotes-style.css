@@ -16,6 +16,14 @@ img, iframe {
 body {
      padding: %dpx %dpx %dpx %dpx;
 }
+body.apNotesPane {
+     margin: 0;
+     padding: 12px 16px 16px;
+     line-height: 1.65;
+}
+body.apNotesPane > :first-child {
+     margin-top: 0;
+}
 p#apNoShownotes {
     position: fixed;
     top: 50%%;

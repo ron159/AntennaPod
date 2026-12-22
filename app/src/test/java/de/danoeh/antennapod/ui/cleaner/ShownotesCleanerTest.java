@@ -32,6 +32,15 @@ public class ShownotesCleanerTest {
     }
 
     @Test
+    public void notesPaneKeepsTimecodesAndDoesNotRestyleOtherScreens() {
+        ShownotesCleaner cleaner = new ShownotesCleaner(context, "<p>02:00 Topic</p>", 480000);
+        String notes = cleaner.processShownotes(true);
+        assertTrue(Jsoup.parse(notes).body().hasClass("apNotesPane"));
+        checkLinkCorrect(notes, new long[]{120000}, new String[]{"02:00"});
+        assertFalse(Jsoup.parse(cleaner.processShownotes()).body().hasClass("apNotesPane"));
+    }
+
+    @Test
     public void testProcessShownotesAddTimecodeHhmmssNoChapters() {
         final String timeStr = "10:11:12";
         final long time = 3600 * 1000 * 10 + 60 * 1000 * 11 + 12 * 1000;

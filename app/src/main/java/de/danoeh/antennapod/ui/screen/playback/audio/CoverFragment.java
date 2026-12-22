@@ -160,6 +160,9 @@ public class CoverFragment extends Fragment {
         viewBinding.txtvEpisodeTitle.setText(media.getEpisodeTitle());
         viewBinding.txtvEpisodeTitle.setOnLongClickListener(v -> copyText(media.getEpisodeTitle()));
         viewBinding.txtvEpisodeTitle.setOnClickListener(v -> {
+            if (((AudioPlayerFragment) requireParentFragment()).showDockedNotes()) {
+                return;
+            }
             int lines = viewBinding.txtvEpisodeTitle.getLineCount();
             int animUnit = 1500;
             if (lines > viewBinding.txtvEpisodeTitle.getMaxLines()) {
@@ -215,6 +218,9 @@ public class CoverFragment extends Fragment {
         int newVisibility = chapterControlVisible ? View.VISIBLE : View.GONE;
         if (viewBinding.chapterButton.getVisibility() != newVisibility) {
             viewBinding.chapterButton.setVisibility(newVisibility);
+            if (getResources().getBoolean(R.bool.wide_layout)) {
+                viewBinding.episodeDetails.setVisibility(newVisibility);
+            }
             ObjectAnimator.ofFloat(viewBinding.chapterButton,
                     "alpha",
                     chapterControlVisible ? 0 : 1,
@@ -233,6 +239,9 @@ public class CoverFragment extends Fragment {
                 displayedChapterIndex = chapterIndex;
                 viewBinding.butNextChapter.setVisibility(View.VISIBLE);
             }
+        } else {
+            displayedChapterIndex = -1;
+            viewBinding.butNextChapter.setVisibility(View.VISIBLE);
         }
 
         displayCoverImage();
@@ -267,13 +276,13 @@ public class CoverFragment extends Fragment {
 
     private void seekToNextChapter() {
         if (media == null || media.getChapters() == null
-                || displayedChapterIndex == -1 || displayedChapterIndex + 1 >= media.getChapters().size()) {
+                || displayedChapterIndex + 1 >= media.getChapters().size()) {
             return;
         }
 
+        long start = media.getChapters().get(displayedChapterIndex + 1).getStart();
         refreshChapterData(displayedChapterIndex + 1);
-        PlaybackController.bindToMedia3Service(getActivity(), controller ->
-                controller.seekTo(media.getChapters().get(displayedChapterIndex).getStart()));
+        PlaybackController.bindToMedia3Service(getActivity(), controller -> controller.seekTo(start));
     }
 
     @Override
@@ -310,7 +319,7 @@ public class CoverFragment extends Fragment {
             return;
         }
         int newChapterIndex = Chapter.getAfterPosition(media.getChapters(), event.getPosition());
-        if (newChapterIndex > -1 && newChapterIndex != displayedChapterIndex) {
+        if (newChapterIndex != displayedChapterIndex) {
             refreshChapterData(newChapterIndex);
         }
     }
@@ -348,6 +357,15 @@ public class CoverFragment extends Fragment {
     }
 
     private void configureForOrientation(Configuration newConfig) {
+        if (getResources().getBoolean(R.bool.wide_layout)) {
+            viewBinding.openDescription.setVisibility(View.GONE);
+            viewBinding.episodeDetails.setVisibility(viewBinding.chapterButton.getVisibility());
+            LinearLayout.LayoutParams params =
+                    (LinearLayout.LayoutParams) viewBinding.txtvEpisodeTitle.getLayoutParams();
+            params.bottomMargin = 0;
+            viewBinding.txtvEpisodeTitle.setLayoutParams(params);
+            return;
+        }
         boolean isPortrait = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT;
 
         viewBinding.coverFragment.setOrientation(isPortrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);

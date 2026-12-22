@@ -204,6 +204,29 @@ public class ShownotesWebView extends WebView implements View.OnLongClickListene
         this.pageFinishedListener = pageFinishedListener;
     }
 
+    public float getReadingProgress() {
+        int range = computeVerticalScrollRange() - getHeight();
+        return range <= 0 ? 0 : (float) getScrollY() / range;
+    }
+
+    public void restoreReadingProgress(float progress) {
+        if (progress <= 0) {
+            return;
+        }
+        setPageFinishedListener(() -> {
+            setPageFinishedListener(null);
+            postVisualStateCallback(0, new VisualStateCallback() {
+                @Override
+                public void onComplete(long requestId) {
+                    if (isAttachedToWindow()) {
+                        int range = Math.max(0, computeVerticalScrollRange() - getHeight());
+                        scrollTo(0, Math.round(range * progress));
+                    }
+                }
+            });
+        });
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);

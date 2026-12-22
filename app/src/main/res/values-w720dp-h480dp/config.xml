@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="wide_layout">true</bool>
+    <dimen name="additional_horizontal_spacing">16dp</dimen>
+    <integer name="subscriptions_default_num_of_columns">5</integer>
+</resources>

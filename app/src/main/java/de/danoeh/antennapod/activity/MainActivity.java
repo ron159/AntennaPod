@@ -112,6 +112,9 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private LockableBottomSheetBehavior<FragmentContainerView> sheetBehavior;
     private BottomSheetBackPressedCallback bottomSheetBackPressedCallback;
     private OnBackPressedCallback openDefaultPageBackPressedCallback;
+    private boolean wideLayout;
+    private boolean playerDocked;
+    private boolean videoPlaying;
     private int lastTheme = 0;
     private Insets systemBarInsets = Insets.NONE;
 
@@ -124,6 +127,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         super.onCreate(savedInstanceState);
+        wideLayout = getResources().getBoolean(R.bool.wide_layout);
         setContentView(R.layout.main);
         checkFirstLaunch();
 
@@ -149,6 +153,9 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             }
             drawerLayout = null;
             bottomNavigation.onCreateView();
+            if (savedInstanceState != null) {
+                bottomNavigation.updateSelectedItem(NavDrawerFragment.getLastNavFragment(this));
+            }
         } else {
             bottomNavigation.hide();
             bottomNavigation = null;
@@ -211,6 +218,19 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         sheetBehavior = (LockableBottomSheetBehavior<FragmentContainerView>) BottomSheetBehavior.from(bottomSheet);
         sheetBehavior.setHideable(false);
         sheetBehavior.addBottomSheetCallback(bottomSheetCallback);
+        if (wideLayout) {
+            findViewById(R.id.overview_coordinator_layout).addOnLayoutChangeListener(
+                    (v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+                        if (r - l != oldR - oldL || b - t != oldB - oldT) {
+                            v.post(() -> {
+                                if (v.isAttachedToWindow()) {
+                                    updatePlayerLayout();
+                                }
+                            });
+                        }
+                    });
+            fm.addOnBackStackChangedListener(this::updatePlayerLayout);
+        }
         bottomSheetBackPressedCallback = new BottomSheetBackPressedCallback(false, sheetBehavior, bottomSheet);
 
         FeedUpdateManager.getInstance().restartUpdateAlarm(this, false);
@@ -299,12 +319,16 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private class AntennaPodBottomSheetCallback extends BottomSheetBehavior.BottomSheetCallback {
         @Override
         public void onStateChanged(@NonNull View view, int state) {
+            if (wideLayout && (state == BottomSheetBehavior.STATE_COLLAPSED
+                    || state == BottomSheetBehavior.STATE_EXPANDED)) {
+                updatePlayerLayout();
+            }
             if (state == BottomSheetBehavior.STATE_COLLAPSED) {
                 onSlide(view, 0.0f);
                 bottomSheetBackPressedCallback.setEnabled(false);
             } else if (state == BottomSheetBehavior.STATE_EXPANDED) {
                 onSlide(view, 1.0f);
-                bottomSheetBackPressedCallback.setEnabled(true);
+                bottomSheetBackPressedCallback.setEnabled(!playerDocked);
             } else if (state == BottomSheetBehavior.STATE_HIDDEN) {
                 PlaybackController.bindToMedia3Service(MainActivity.this, controller -> {
                     controller.clearMediaItems();
@@ -328,7 +352,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
                 audioPlayer.scrollToPage(AudioPlayerFragment.POS_COVER);
             }
 
-            audioPlayer.fadePlayerToToolbar(slideOffset);
+            audioPlayer.fadePlayerToToolbar(playerDocked ? 1.0f : slideOffset);
         }
     }
 
@@ -387,7 +411,11 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     }
 
     public void setPlayerVisible(boolean visible) {
-        getBottomSheet().setLocked(!visible);
+        setPlayerVisible(visible, visible && videoPlaying);
+    }
+
+    public void setPlayerVisible(boolean visible, boolean video) {
+        videoPlaying = video;
         findViewById(R.id.audioplayerFragment).setVisibility(visible ? View.VISIBLE : View.GONE);
         if (visible) {
             bottomSheetCallback.onStateChanged(null, getBottomSheet().getState()); // Update toolbar visibility
@@ -399,14 +427,9 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         params.height = systemBarInsets.bottom;
         bottomPaddingView.setLayoutParams(params);
 
-        int externalPlayerHeight = (int) getResources().getDimension(R.dimen.external_player_height);
-        FragmentContainerView mainView = findViewById(R.id.main_content_view);
-        params = (ViewGroup.MarginLayoutParams) mainView.getLayoutParams();
-        params.setMargins(systemBarInsets.left, 0, systemBarInsets.right, (visible ? externalPlayerHeight : 0));
-        mainView.setLayoutParams(params);
-        sheetBehavior.setPeekHeight(externalPlayerHeight);
-        sheetBehavior.setHideable(true);
-        sheetBehavior.setGestureInsetBottomIgnored(true);
+        if (!wideLayout || !visible) {
+            updatePlayerLayout();
+        }
 
         FragmentContainerView playerView = findViewById(R.id.playerFragment);
         ViewGroup.MarginLayoutParams playerParams = (ViewGroup.MarginLayoutParams) playerView.getLayoutParams();
@@ -414,6 +437,61 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         playerView.setLayoutParams(playerParams);
         RelativeLayout playerContent = findViewById(R.id.playerContent);
         playerContent.setPadding(systemBarInsets.left, systemBarInsets.top, systemBarInsets.right, 0);
+    }
+
+    private static boolean supportsPlayerPane(Fragment screen) {
+        return screen instanceof QueueFragment || screen instanceof InboxFragment
+                || (screen instanceof ItemPagerFragment && ((ItemPagerFragment) screen).keepsPlayerPane());
+    }
+
+    static int playerPaneWidth(Fragment screen, int width, float density) {
+        if (!supportsPlayerPane(screen) || width < 624 * density) {
+            return 0;
+        }
+        return Math.round(Math.max(312 * density, Math.min(420 * density, width * 0.43f)));
+    }
+
+    private void updatePlayerLayout() {
+        if (isDestroyed() || isFinishing()) {
+            return;
+        }
+        View coordinator = findViewById(R.id.overview_coordinator_layout);
+        View empty = coordinator.findViewById(R.id.emptyPlayer);
+        View player = coordinator.findViewById(R.id.audioplayerFragment);
+        boolean visible = player.getVisibility() == View.VISIBLE;
+        int paneWidth = 0;
+        if (empty != null && !videoPlaying) {
+            Fragment screen = getSupportFragmentManager().findFragmentById(R.id.main_content_view);
+            paneWidth = playerPaneWidth(screen, coordinator.getWidth() - systemBarInsets.left - systemBarInsets.right,
+                    getResources().getDisplayMetrics().density);
+        }
+        playerDocked = paneWidth > 0;
+        boolean rtl = coordinator.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int playerWidth = paneWidth + systemBarInsets.left + systemBarInsets.right;
+        if (empty != null) {
+            empty.setVisibility(playerDocked && !visible ? View.VISIBLE : View.GONE);
+            empty.getLayoutParams().width = playerWidth;
+            player.getLayoutParams().width = playerDocked ? playerWidth : ViewGroup.LayoutParams.MATCH_PARENT;
+            AudioPlayerFragment audioPlayer = (AudioPlayerFragment) getSupportFragmentManager()
+                    .findFragmentByTag(AudioPlayerFragment.TAG);
+            if (audioPlayer != null && audioPlayer.getView() != null) {
+                audioPlayer.setDocked(playerDocked);
+            }
+        }
+        int externalPlayerHeight = (int) getResources().getDimension(R.dimen.external_player_height);
+        FragmentContainerView mainView = findViewById(R.id.main_content_view);
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) mainView.getLayoutParams();
+        params.setMargins(playerDocked && rtl ? playerWidth : systemBarInsets.left, 0,
+                playerDocked && !rtl ? playerWidth : systemBarInsets.right,
+                visible && !playerDocked ? externalPlayerHeight : 0);
+        mainView.setLayoutParams(params);
+        sheetBehavior.setLocked(!visible || videoPlaying || playerDocked);
+        sheetBehavior.setPeekHeight(playerDocked ? coordinator.getHeight() : externalPlayerHeight);
+        sheetBehavior.setHideable(!playerDocked);
+        sheetBehavior.setGestureInsetBottomIgnored(true);
+        if (playerDocked && sheetBehavior.getState() == BottomSheetBehavior.STATE_EXPANDED) {
+            sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+        }
     }
 
     public Fragment createFragmentInstance(String tag, Bundle args) {
@@ -495,6 +573,9 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         // not commit anything in an AsyncTask, but that's a bigger
         // change than we want now.
         t.commitNowAllowingStateLoss();
+        if (wideLayout && sheetBehavior != null) {
+            updatePlayerLayout();
+        }
 
         if (drawerLayout != null) { // Tablet layout does not have a drawer
             drawerLayout.closeDrawer(navDrawer);
@@ -507,8 +588,12 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         if (navigationTag != null && bottomNavigation != null) {
             bottomNavigation.updateSelectedItem(navigationTag);
         }
+        Fragment current = getSupportFragmentManager().findFragmentByTag(MAIN_FRAGMENT_TAG);
+        if (fragment instanceof ItemPagerFragment && supportsPlayerPane(current)) {
+            ((ItemPagerFragment) fragment).keepPlayerPane();
+        }
         getSupportFragmentManager().beginTransaction()
-                .hide(getSupportFragmentManager().findFragmentByTag(MAIN_FRAGMENT_TAG))
+                .hide(current)
                 .add(R.id.main_content_view, fragment, MAIN_FRAGMENT_TAG)
                 .addToBackStack(null)
                 .commit();
@@ -517,6 +602,18 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
 
     public void loadChildFragment(Fragment fragment) {
         loadChildFragment(fragment, null);
+    }
+
+    public void showPlayerNotes(long itemId) {
+        FragmentManager manager = getSupportFragmentManager();
+        Fragment current = manager.findFragmentById(R.id.main_content_view);
+        if (current instanceof ItemPagerFragment) {
+            if (((ItemPagerFragment) current).showEpisode(itemId)) {
+                return;
+            }
+            manager.popBackStackImmediate();
+        }
+        loadChildFragment(ItemPagerFragment.newInstance(itemId));
     }
 
     @Override
@@ -543,6 +640,8 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         @StyleRes int requiredTheme = ThemeSwitcher.getNoTitleTheme(this);
         if (requiredTheme != lastTheme) {
             restartActivity();
+        } else if (wideLayout != getResources().getBoolean(R.bool.wide_layout)) {
+            recreate();
         }
     }
 
@@ -568,7 +667,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         super.onRestoreInstanceState(savedInstanceState);
 
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
-            bottomSheetCallback.onSlide(null, 1.0f);
+            setPlayerVisible(true);
         }
     }
 
@@ -671,12 +770,19 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         Snackbar snackbar;
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
             snackbar = Snackbar.make(findViewById(android.R.id.content), event.message, Snackbar.LENGTH_LONG);
-            if (findViewById(R.id.bottomNavigationView).getVisibility() == View.VISIBLE) {
+            if (!wideLayout && bottomNavigation != null) {
                 snackbar.setAnchorView(findViewById(R.id.bottomNavigationView));
             }
         } else {
-            snackbar = Snackbar.make(findViewById(R.id.main_content_view), event.message, Snackbar.LENGTH_LONG);
-            if (findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE) {
+            View content = findViewById(R.id.main_content_view);
+            snackbar = Snackbar.make(content, event.message, Snackbar.LENGTH_LONG);
+            if (playerDocked) {
+                ViewGroup.MarginLayoutParams pane = (ViewGroup.MarginLayoutParams) content.getLayoutParams();
+                ViewGroup.MarginLayoutParams bar = (ViewGroup.MarginLayoutParams) snackbar.getView().getLayoutParams();
+                bar.leftMargin += pane.leftMargin;
+                bar.rightMargin += pane.rightMargin;
+                snackbar.getView().setLayoutParams(bar);
+            } else if (findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE) {
                 snackbar.setAnchorView(findViewById(R.id.audioplayerFragment));
             }
         }
@@ -737,7 +843,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
                 }
             }
             sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
-        } else if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYER, false)) {
+        } else if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYER, false) && !playerDocked) {
             sheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
             bottomSheetCallback.onSlide(null, 1.0f);
         } else {

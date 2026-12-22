@@ -1,6 +1,7 @@
 package de.danoeh.antennapod.ui.common;
 
 import android.content.Context;
+import android.text.format.DateUtils;
 
 import java.text.DateFormat;
 import java.util.Calendar;
@@ -28,6 +29,11 @@ public class DateFormatter {
             format |= android.text.format.DateUtils.FORMAT_NO_YEAR;
         }
         return android.text.format.DateUtils.formatDateTime(context, date.getTime(), format);
+    }
+
+    public static String formatHourOfDay(final Context context, int hour) {
+        long millis = hour * DateUtils.HOUR_IN_MILLIS;
+        return DateUtils.formatDateTime(context, millis, DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_UTC);
     }
 
     public static String formatForAccessibility(final Date date) {

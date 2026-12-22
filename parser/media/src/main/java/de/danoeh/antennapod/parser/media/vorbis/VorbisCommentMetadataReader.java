@@ -15,12 +15,12 @@ public class VorbisCommentMetadataReader extends VorbisCommentReader {
 
     @Override
     public boolean handles(String key) {
-        return KEY_DESCRIPTION.equals(key) || KEY_COMMENT.equals(key);
+        return KEY_DESCRIPTION.equals(key) || KEY_COMMENT.equals(key) || KEY_SYNOPSIS.equals(key);
     }
 
     @Override
     public void onContentVectorValue(String key, String value) {
-        if (KEY_DESCRIPTION.equals(key) || KEY_COMMENT.equals(key) || KEY_SYNOPSIS.equals(key)) {
+        if (handles(key)) {
             if (description == null || value.length() > description.length()) {
                 description = value;
             }

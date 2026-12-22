@@ -10,7 +10,6 @@ import androidx.annotation.IdRes;
 import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.appcompat.widget.ListPopupWindow;
 import com.google.android.material.badge.BadgeDrawable;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.internal.ViewUtils;
 import com.google.android.material.navigation.NavigationBarView;
 import de.danoeh.antennapod.R;
@@ -33,12 +32,12 @@ import java.util.List;
 public class BottomNavigation {
     private static final String TAG = "BottomNavigation";
 
-    private final BottomNavigationView bottomNavigationView;
+    private final NavigationBarView bottomNavigationView;
     private final Context context;
 
     private Disposable bottomNavigationBadgeLoader = null;
 
-    public BottomNavigation(BottomNavigationView bottomNavigationView) {
+    public BottomNavigation(NavigationBarView bottomNavigationView) {
         this.bottomNavigationView = bottomNavigationView;
         this.context = bottomNavigationView.getContext();
         ViewUtils.doOnApplyWindowInsets(bottomNavigationView, (view, insets, initialPadding) -> insets);
@@ -98,7 +97,7 @@ public class BottomNavigation {
         drawerItems.remove(NavListAdapter.SUBSCRIPTION_LIST_TAG);
 
         final List<MenuItem> popupMenuItems = new ArrayList<>();
-        for (int i = bottomNavigationView.getMaxItemCount() - 1; i < drawerItems.size(); i++) {
+        for (int i = bottomNavigationView.getMenu().size() - 1; i < drawerItems.size(); i++) {
             String tag = drawerItems.get(i);
             MenuItem item = new MenuBuilder(context).add(0, NavigationNames.getBottomNavigationItemId(tag),
                     0, context.getString(NavigationNames.getLabel(tag)));
@@ -117,7 +116,8 @@ public class BottomNavigation {
 
         final ListPopupWindow listPopupWindow = new ListPopupWindow(context);
         listPopupWindow.setWidth((int) (250 * context.getResources().getDisplayMetrics().density));
-        listPopupWindow.setAnchorView(bottomNavigationView);
+        listPopupWindow.setAnchorView(context.getResources().getBoolean(R.bool.wide_layout)
+                ? bottomNavigationView.findViewById(R.id.bottom_navigation_more) : bottomNavigationView);
         listPopupWindow.setAdapter(new BottomNavigationMoreAdapter(context, popupMenuItems));
         listPopupWindow.setOnItemClickListener((parent, view, position, id) -> {
             int itemId = popupMenuItems.get(position).getItemId();
